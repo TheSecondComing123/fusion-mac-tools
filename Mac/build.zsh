@@ -8,6 +8,6 @@ mkdir -p build
 xcrun clang -isysroot "$sdk" -target arm64-apple-ios16.0-macabi -fobjc-arc -O2 -Wall \
    -iframework "$sdk/System/iOSSupport/System/Library/Frameworks" \
    -L"$sdk/System/iOSSupport/usr/lib" -framework Foundation -framework UIKit \
-   main.m Speed.m -framework CoreGraphics -framework QuartzCore -o build/FusionMac
+   main.m Speed.m Tuning.m Controls.m Backup.m -framework CoreGraphics -framework QuartzCore -o build/FusionMac
 lipo build/FusionMac -verify_arch arm64
 print 'Host built. Run Mac/install.py --move to migrate an installed game.'

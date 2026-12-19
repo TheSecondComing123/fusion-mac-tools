@@ -19,8 +19,13 @@ The first installer invocation only checks prerequisites. The second moves the f
 
 ## Controls
 
+Click the sliders beside the FPS counter or press **Option + M**. The controls have four tabs. Battle offers seven game speeds, pause, window fit and the FPS display. Performance controls the frame limit and render scale. Effects lets you adjust flashes, shake, damage indicators, Solar Star effects, menu animations and the boss health bar. Saves makes a local backup. Opening the controls leaves the clock running.
+
 | Shortcut | Action |
 | --- | --- |
+| Option + M | Open or close Fusion controls |
+| Option + B | Toggle the Busy waves preset |
+| Option + P | Pause or resume a pause started by Fusion controls |
 | Option + Left | Decrease speed |
 | Option + Right | Increase speed |
 | Option + Down | Restore the starting rate |
@@ -30,9 +35,17 @@ The first installer invocation only checks prerequisites. The second moves the f
 
 Frame cap and counter preferences persist between launches. The counter samples Unity frames each second, independently of the simulation multiplier. Actual frame rate depends on scene complexity and the display.
 
+### Crowded boards
+
+**Busy waves** switches the Unity render scale to 60% on each axis and turns off five visual options. Toggle it again to restore the previous scale setting and effects, even after restarting. The lower scale can soften the picture. It reduces the number of pixels in the scaled render target to about 36% of full size. UI, post-processing and simulation can still dominate frame time.
+
+**Auto** starts at 100% and checks measured frame rate once per second while playing. Two consecutive readings below 86% of the frame limit reduce scale by ten percentage points, down to 60%. Sustained recovery raises it again. A short cooldown limits switching. Select 60%, 80% or 100% for a fixed scale. Select 30 FPS, 60 FPS or High refresh independently of the game speed. For CPU-heavy battles try the 60 FPS limit and a lower game speed. Rendering fewer pixels cannot reduce every simulation cost.
+
+Run the pacing tests with `clang -Wall -Werror tests/pacing.c -o /tmp/fusion-pacing && /tmp/fusion-pacing`.
+
 ### Saves and permissions
 
-Fusion Mac runs in its own Mac app sandbox. No external game-folder permission is required. Local saves are under `~/Library/Containers/io.github.thesecondcoming123.FusionMac/Data/Documents`. The migration keeps the existing Fusion Mac profile separate from the iOS profile. To back up, quit Fusion Mac and archive that entire Documents folder.
+Fusion Mac runs in its own Mac app sandbox. No external game-folder permission is required. Local saves are under `~/Library/Containers/io.github.thesecondcoming123.FusionMac/Data/Documents`. The migration keeps the existing Fusion Mac profile separate from the iOS profile. Use the game's Save Level action before backing up an active battle. **Saves → Back up saved games** verifies a timestamped snapshot of the files on disk in the app container’s Library/Application Support/Fusion Backups directory. Use **Copy backup folder path** and Finder’s Go to Folder shortcut (Shift + Command + G) to find it. These backups share the sandbox with the game. Keep a separate copy before deleting the container. To restore, quit Fusion Mac, move the current Documents folder somewhere safe and put a snapshot in its place, renaming it Documents.
 
 ### Gameplay
 
@@ -85,6 +98,9 @@ MacStartup registers on Mac player launch and attaches SpeedControl on each sing
 
 | Key | Action |
 | --- | --- |
+| Option + M | Open or close Fusion controls |
+| Option + B | Toggle the Busy waves preset |
+| Option + P | Pause or resume a pause started by Fusion controls |
 | Option + Left | Step down |
 | Option + Right | Step up |
 | Option + Down | Return to the previous game-controlled rate |

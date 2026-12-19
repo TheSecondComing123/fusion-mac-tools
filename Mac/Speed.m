@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #import <UIKit/UIKit.h>
 #import <dlfcn.h>
+#import "Tuning.h"
+#import "Pacing.h"
+#import "Controls.h"
 
 // Unity's exported IL2CPP API. Resolve managed properties by name on the player thread.
 static void *(*invoke)(const void *, void *, void **, void **);
@@ -20,11 +23,16 @@ static bool connectClock(NSBundle *framework) {
     const void *(*method)(void *, const char *, int) = dlsym(lib, "il2cpp_class_get_method_from_name");
     invoke = dlsym(lib, "il2cpp_runtime_invoke");
     unbox = dlsym(lib, "il2cpp_object_unbox");
-    dlclose(lib); // NSBundle holds the original load.
+
     if (!domain || !current || !assemblies || !image || !findClass || !method ||
-        !invoke || !unbox || !current() || !domain()) return false;
+        !invoke || !unbox || !current() || !domain()) {
+        dlclose(lib);
+        return false;
+    }
     size_t count = 0;
     const void **list = assemblies(domain(), &count);
+    connectTuning(lib, list, count);
+    dlclose(lib); // NSBundle holds the original load.
     for (size_t i = 0; i < count; i++) {
         const void *module = image(list[i]);
         void *app = findClass(module, "UnityEngine", "Application");
@@ -62,7 +70,14 @@ static int frames(void) {
     return error || !value ? -1 : *(int *)unbox(value);
 }
 
-@interface SpeedPanel : UIView
+@interface SpeedPanel : UIView <BattleActions> {
+    Pacing pacing;
+}
+@property(nonatomic,strong) BattleControls *controls;
+@property(nonatomic) float resumeRate;
+@property(nonatomic) int scale;
+@property(nonatomic) BOOL automatic;
+@property(nonatomic) BOOL measuring;
 @property(nonatomic) float applied;
 @property(nonatomic) float original;
 @property(nonatomic) NSUInteger generation;
@@ -79,7 +94,7 @@ static int frames(void) {
 
 - (NSArray<UIKeyCommand *> *)keyCommands {
     NSMutableArray *items = [NSMutableArray array];
-    for (NSString *key in @[UIKeyInputLeftArrow, UIKeyInputRightArrow, UIKeyInputDownArrow, @"f", @"h", @"w"]) {
+    for (NSString *key in @[UIKeyInputLeftArrow, UIKeyInputRightArrow, UIKeyInputDownArrow, @"f", @"h", @"w", @"m", @"b", @"p"]) {
         UIKeyCommand *command = [UIKeyCommand keyCommandWithInput:key modifierFlags:UIKeyModifierAlternate
                                                          action:@selector(change:)];
         command.wantsPriorityOverSystemBehavior = YES;
@@ -99,7 +114,9 @@ static int frames(void) {
 
 - (void)applyRefresh {
     int limit = (int)self.window.windowScene.screen.maximumFramesPerSecond;
-    int requested = MIN([NSUserDefaults.standardUserDefaults boolForKey:@"LimitFPS"] ? 60 : 120, limit);
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    int selected = (int)[prefs integerForKey:@"FrameLimit"] ?: ([prefs boolForKey:@"LimitFPS"] ? 60 : 120);
+    int requested = MIN(selected, limit);
     if (!setFPS || requested < 1) { [self show:@"FPS unavailable"]; return; }
     void *error = NULL;
     void *args[] = { &requested };
@@ -111,9 +128,9 @@ static int frames(void) {
 }
 
 - (void)updateMeter {
-    BOOL measure = [NSProcessInfo.processInfo.arguments containsObject:@"--measure"];
+    BOOL measure = self.measuring;
     if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive ||
-        (self.meter.hidden && !measure)) {
+        (self.meter.hidden && !measure && !self.automatic)) {
         self.lastSample = 0;
         return;
     }
@@ -121,7 +138,17 @@ static int frames(void) {
     int count = frames();
     if (self.lastSample && count >= 0 && count >= self.lastFrame) {
         double fps = (count - self.lastFrame) / (now - self.lastSample);
-        self.meter.text = [NSString stringWithFormat:@"%.0f FPS   %g×", fps, readFloat(readRate)];
+        float speed = readFloat(readRate);
+        if (!self.meter.hidden)
+            self.meter.text = [NSString stringWithFormat:@"%.0f FPS   %g×", fps, speed];
+        if (self.automatic && speed > 0 && self.controls.hidden) {
+            int next = adaptiveScale(&pacing, self.scale, fps, self.target);
+            if (next != self.scale) {
+                if (measure) NSLog(@"Adaptive scale %d -> %d at %.1f FPS", self.scale, next, fps);
+                if (changeScale(next / 100.f)) self.scale = next;
+                else self.automatic = NO;
+            }
+        }
         if (measure) NSLog(@"Fusion display target=%d measured=%.1f", self.target, fps);
     } else {
         self.meter.text = [NSString stringWithFormat:@"Target %d   %g×", self.target, readFloat(readRate)];
@@ -145,27 +172,68 @@ static int frames(void) {
     }];
 }
 
+- (float)gameRate { return readFloat(readRate); }
+- (BOOL)ownsPause { return self.resumeRate > 0 && self.gameRate == 0; }
+
+- (void)togglePause {
+    float rate = self.gameRate;
+    if (rate > 0 && setRate(0)) {
+        self.resumeRate = rate;
+        [self show:@"Paused  ·  ⌥P"];
+    } else if (self.ownsPause && setRate(self.resumeRate)) {
+        self.resumeRate = 0;
+        [self show:@"Resumed"];
+    } else {
+        [self show:@"Use game menu"];
+    }
+}
+
+- (void)chooseFPS:(int)fps {
+    [NSUserDefaults.standardUserDefaults setInteger:fps forKey:@"FrameLimit"];
+    [self applyRefresh];
+    pacing = (Pacing){0};
+    if (self.target) [self show:[NSString stringWithFormat:@"Target  %d FPS", self.target]];
+}
+
+- (void)chooseScale:(int)scale {
+    int requested = scale ?: 100;
+    if (!changeScale(requested / 100.f)) {
+        self.automatic = NO;
+        [self show:@"Scale unavailable"];
+        return;
+    }
+    self.scale = requested;
+    self.automatic = scale == 0;
+    pacing = (Pacing){0};
+    [NSUserDefaults.standardUserDefaults setInteger:scale forKey:@"SceneScale"];
+    if (self.measuring) NSLog(@"Render scale %.2f auto=%d",renderScale(),self.automatic);
+}
+
+- (void)toggleMeter {
+    self.meter.hidden = !self.meter.hidden;
+    [NSUserDefaults.standardUserDefaults setBool:!self.meter.hidden forKey:@"ShowMeter"];
+    self.lastSample = 0;
+    [self updateMeter];
+}
+
 - (void)change:(UIKeyCommand *)command {
-    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
-    if ([command.input isEqualToString:@"f"]) {
-        [prefs setBool:![prefs boolForKey:@"LimitFPS"] forKey:@"LimitFPS"];
-        [self applyRefresh];
-        if (self.target) [self show:[NSString stringWithFormat:@"Target  %d FPS", self.target]];
+    NSString *key = command.input;
+    if ([key isEqual:@"m"]) { [self.controls toggle]; return; }
+    if ([key isEqual:@"b"]) { [self.controls toggleRush]; return; }
+    if ([key isEqual:@"w"]) { [self fitWindow]; return; }
+    if ([key isEqual:@"p"]) { [self togglePause]; [self.controls refresh]; return; }
+    if ([key isEqual:@"h"]) { [self toggleMeter]; [self.controls refresh]; return; }
+    if ([key isEqual:@"f"]) {
+        [self chooseFPS:self.target > 60 ? 60 : 120];
+        [self.controls refresh];
         return;
     }
-    if ([command.input isEqualToString:@"h"]) {
-        self.meter.hidden = !self.meter.hidden;
-        [prefs setBool:!self.meter.hidden forKey:@"ShowMeter"];
-        self.lastSample = 0;
-        [self updateMeter];
-        return;
-    }
-    if ([command.input isEqualToString:@"w"]) { [self fitWindow]; return; }
     float before = readFloat(readRate);
     if (!(before > 0)) {
         [self show:before == 0 ? @"Paused" : @"Clock unavailable"];
         return;
     }
+    self.resumeRate = 0;
     if (before != self.applied) self.applied = 0;
     if (!self.applied) self.original = before;
     float next = before;
@@ -177,10 +245,22 @@ static int frames(void) {
         if (faster && speeds[i] > before) { next = speeds[i]; break; }
         if (!faster && speeds[i] < before) next = speeds[i];
     }
+    [self applyRate:next reset:reset];
+    [self.controls refresh];
+}
+
+- (void)pickRate:(float)next {
+    float before = self.gameRate;
+    if (!(before > 0)) { [self show:@"Resume first"]; return; }
+    if (before != self.applied || !self.applied) self.original = before;
+    [self applyRate:next reset:NO];
+}
+
+- (void)applyRate:(float)next reset:(BOOL)reset {
     if (!setRate(next)) { [self show:@"Speed unavailable"]; return; }
     self.applied = reset ? 0 : next;
     [self show:[NSString stringWithFormat:@"Speed  %g×", next]];
-    if ([NSProcessInfo.processInfo.arguments containsObject:@"--measure"]) {
+    if (self.measuring) {
         float start = readFloat(realTime), game = readFloat(scaledTime);
         NSUInteger stamp = self.generation;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
@@ -194,7 +274,8 @@ static int frames(void) {
 
 - (void)resign:(NSNotification *)note {
     self.generation++;
-    if (self.applied && readFloat(readRate) == self.applied) setRate(self.original);
+    if (self.ownsPause && self.applied) self.resumeRate = self.original;
+    else if (self.applied && readFloat(readRate) == self.applied) setRate(self.original);
     self.applied = 0;
     self.notice.hidden = YES;
 }
@@ -242,8 +323,23 @@ void installSpeedPanel(NSBundle *framework) {
             panel.meter.clipsToBounds = YES;
             panel.meter.hidden = ![NSUserDefaults.standardUserDefaults boolForKey:@"ShowMeter"];
             [window addSubview:panel.meter];
+            panel.measuring = [NSProcessInfo.processInfo.arguments containsObject:@"--measure"];
+            UIButton *menu = [UIButton buttonWithType:UIButtonTypeSystem];
+            menu.frame = CGRectMake(CGRectGetMidX(window.bounds)+76, panel.meter.frame.origin.y-2, 40, 30);
+            menu.autoresizingMask = panel.meter.autoresizingMask;
+            menu.backgroundColor = panel.notice.backgroundColor;
+            menu.tintColor = UIColor.whiteColor;
+            menu.layer.cornerRadius = 8;
+            menu.accessibilityLabel = @"Fusion controls";
+            [menu setImage:[UIImage systemImageNamed:@"slider.horizontal.3"] forState:UIControlStateNormal];
+            [window addSubview:menu];
+            panel.controls = [[BattleControls alloc] initWithWindow:window actions:panel];
+            [menu addTarget:panel.controls action:@selector(toggle) forControlEvents:UIControlEventTouchUpInside];
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3*NSEC_PER_SEC), dispatch_get_main_queue(), ^{
                 [panel applyRefresh];
+                [panel.controls restoreSession];
+                if (isfinite(renderScale()))
+                    [panel chooseScale:(int)[NSUserDefaults.standardUserDefaults integerForKey:@"SceneScale"]];
                 [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *t) {
                     [panel updateMeter];
                 }];
