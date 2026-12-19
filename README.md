@@ -1,17 +1,23 @@
 # Fusion Mac
 
-An unofficial ARM64 Mac Catalyst host for the English 4.2 game. It starts the installed Unity framework directly, uses Metal, and changes the running game’s clock through the IL2CPP API. The host has no PlayCover or PlayTools runtime dependency. It reuses the existing Catalyst-compatible game framework and data. This repository contains no game assets or Unity player binaries.
+Standalone ARM64 Mac Catalyst app for English Fusion 4.2. Fusion Mac loads its own bundled Unity framework and data, uses Metal, and adjusts the game clock through IL2CPP. Once installed, it runs with PlayCover closed or removed. This repository contains the original host and migration code only.
 
-## Build and run
+## Build and migrate
 
-Requires Apple Silicon, Xcode, and a local installation of **PvZ Fusion EN 4.2.0** at `~/Applications/PvZ Fusion EN.app` with a Mac Catalyst Unity framework. Tested with [English revision 2](https://github.com/ArmanNAA/pvzfusionipa/releases/tag/v4.2-en-r2) previously prepared for Catalyst. The raw iOS IPA and Android APK are unsupported. Build only against a trusted installation as its framework runs inside the new process.
+Building requires Apple Silicon, Xcode, Python 3 and a trusted local game installation. The first migration expects `~/Applications/PvZ Fusion EN.app` with the English 4.2.0 data and Catalyst-compatible Unity framework. Tested with [English revision 2](https://github.com/ArmanNAA/pvzfusionipa/releases/tag/v4.2-en-r2) previously prepared for Catalyst. Subsequent updates use the files inside Fusion Mac. Raw iOS and Android packages are unsupported.
+
+**The migration moves the game files. The old launcher will stop working.** Keep the original installer and back up saves. Quit both games and PlayCover, then run these commands from the repository root.
 
 ```sh
-./Mac/build.zsh "$HOME/Applications/Fusion Mac.app"
+./Mac/build.zsh
+./Mac/install.py
+./Mac/install.py --move
 open "$HOME/Applications/Fusion Mac.app"
 ```
 
-Launch **Fusion Mac** directly. Keep the original game folder in place. Removing the game in another launcher could remove files this app reads. The local app is ad-hoc signed and the script refuses to overwrite an existing build. The Unity Editor is unnecessary.
+The first installer invocation only checks prerequisites. The second moves the framework and data on the same volume, signs the app locally, verifies the signature, and replaces the host. It prints a staging folder containing the previous host if present. An installation error triggers a rollback. Avoid interrupting the move. After a successful launch, only Fusion Mac is required for play. Old shortcuts and the previous host contain no game data.
+
+## Controls
 
 | Shortcut | Action |
 | --- | --- |
@@ -26,7 +32,7 @@ Frame cap and counter preferences persist between launches. The counter samples 
 
 ### Saves and permissions
 
-Fusion Mac runs in its own Mac app sandbox. The only extra filesystem permission is read-only access to the installed English app folder. Local saves are under `~/Library/Containers/io.github.thesecondcoming123.FusionMac/Data/Documents`. It starts a separate profile. To back up, quit Fusion Mac and archive that entire Documents folder.
+Fusion Mac runs in its own Mac app sandbox. No external game-folder permission is required. Local saves are under `~/Library/Containers/io.github.thesecondcoming123.FusionMac/Data/Documents`. The migration keeps the existing Fusion Mac profile separate from the iOS profile. To back up, quit Fusion Mac and archive that entire Documents folder.
 
 ### Gameplay
 

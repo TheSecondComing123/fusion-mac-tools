@@ -12,16 +12,15 @@
 void installSpeedPanel(NSBundle *framework);
 int main(int argc, char **argv) {
     @autoreleasepool {
-        NSString *root = [NSBundle.mainBundle objectForInfoDictionaryKey:@"LocalGamePath"];
-        NSBundle *game = [NSBundle bundleWithPath:root];
-        NSString *path = [root stringByAppendingPathComponent:@"Frameworks/UnityFramework.framework"];
-        if (![game.bundleIdentifier isEqualToString:@"com.pvzfusion.en.ios"] ||
-            ![[game objectForInfoDictionaryKey:@"CFBundleShortVersionString"] isEqual:@"4.2.0"] ||
-            ![NSBundle bundleWithIdentifier:game.bundleIdentifier]) {
-            NSLog(@"Missing or unsupported local Unity data bundle at %@", root);
+        NSBundle *host = NSBundle.mainBundle;
+        NSString *root = [host pathForResource:@"Game" ofType:@"bundle"];
+        NSBundle *game = root ? [NSBundle bundleWithPath:root] : nil;
+        NSString *path = [host.privateFrameworksPath stringByAppendingPathComponent:@"UnityFramework.framework"];
+        if (!game.bundleIdentifier || ![NSBundle bundleWithIdentifier:game.bundleIdentifier]) {
+            NSLog(@"Missing local game data in %@", host.resourcePath);
             return 1;
         }
-        NSBundle *bundle = [NSBundle bundleWithPath:path.stringByResolvingSymlinksInPath];
+        NSBundle *bundle = [NSBundle bundleWithPath:path];
         NSError *error = nil;
         if (![bundle loadAndReturnError:&error]) {
             NSLog(@"Cannot load Unity from %@: %@",path,error);
