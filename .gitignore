@@ -3,3 +3,4 @@ tests/obj/
 *.apk
 *.dmg
 *.app/
+ClockProbe.*/

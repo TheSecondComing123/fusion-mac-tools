@@ -3,10 +3,13 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <NuGetAudit>false</NuGetAudit>
+    <UnityDir Condition="'$(UnityDir)' == ''">/Applications/Unity/Hub/Editor/2022.3.62f3/Unity.app/Contents/Managed/UnityEngine</UnityDir>
+    <DefineConstants>$(DefineConstants);UNITY_2022_3_OR_NEWER;ENABLE_IL2CPP</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Runtime/*.cs" />
     <Compile Include="../Editor/*.cs" />
+    <Compile Include="../SmokeTest/**/*.cs" />
     <Reference Include="$(UnityDir)/../UnityEditor.dll" />
     <Reference Include="$(UnityDir)/../UnityEngine.dll" />
   </ItemGroup>

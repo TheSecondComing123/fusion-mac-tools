@@ -7,6 +7,16 @@ namespace FusionMac
     {
         readonly SpeedState speed = new SpeedState();
         float showUntil;
+        string label;
+
+        internal void ChangeSpeed(int direction)
+        {
+            float current = Time.timeScale;
+            float next = speed.Change(current, direction);
+            if (next != current) Time.timeScale = next;
+            label = "Speed  " + Time.timeScale.ToString("0.##") + "×";
+            showUntil = Time.realtimeSinceStartup + 1.5f;
+        }
 
         void OnGUI()
         {
@@ -22,14 +32,11 @@ namespace FusionMac
                     case KeyCode.DownArrow: direction = 0; break;
                     default: return;
                 }
-                float current = Time.timeScale;
-                float next = speed.Change(current, direction);
-                if (next != current) Time.timeScale = next;
-                showUntil = Time.realtimeSinceStartup + 1.5f;
+                ChangeSpeed(direction);
                 e.Use();
             }
-            if (Time.realtimeSinceStartup < showUntil)
-                GUI.Box(new Rect(12, 12, 140, 28), "Speed  " + Time.timeScale.ToString("0.##") + "×");
+            if (e.type == EventType.Repaint && Time.realtimeSinceStartup < showUntil)
+                GUI.Box(new Rect(12, 12, 140, 28), label);
         }
 
         void OnApplicationFocus(bool focused)

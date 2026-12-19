@@ -5,6 +5,10 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+#if UNITY_2022_3_OR_NEWER
+using UnityEditor.Build;
+using UnityEngine.Rendering;
+#endif
 
 namespace FusionMac
 {
@@ -27,9 +31,22 @@ namespace FusionMac
             string output = Path.Combine(folder, "Player.app");
             const string group = "Standalone", platform = "OSXUniversal", key = "Architecture";
             string previous = EditorUserBuildSettings.GetPlatformSettings(group, platform, key);
+#if UNITY_2022_3_OR_NEWER
+            var standalone = NamedBuildTarget.Standalone;
+            var backend = PlayerSettings.GetScriptingBackend(standalone);
+            var autoGraphics = PlayerSettings.GetUseDefaultGraphicsAPIs(target);
+            var graphics = PlayerSettings.GetGraphicsAPIs(target);
+            var compiler = PlayerSettings.GetIl2CppCompilerConfiguration(standalone);
+#endif
             try
             {
                 EditorUserBuildSettings.SetPlatformSettings(group, platform, key, "ARM64");
+#if UNITY_2022_3_OR_NEWER
+                PlayerSettings.SetScriptingBackend(standalone, ScriptingImplementation.IL2CPP);
+                PlayerSettings.SetIl2CppCompilerConfiguration(standalone, Il2CppCompilerConfiguration.Release);
+                PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
+                PlayerSettings.SetGraphicsAPIs(target, new[] { GraphicsDeviceType.Metal });
+#endif
                 var report = BuildPipeline.BuildPlayer(scenes, output, target, BuildOptions.None);
                 if (report.summary.result != BuildResult.Succeeded)
                     throw new InvalidOperationException("Player build failed: " + report.summary.result);
@@ -39,6 +56,12 @@ namespace FusionMac
             finally
             {
                 EditorUserBuildSettings.SetPlatformSettings(group, platform, key, previous);
+#if UNITY_2022_3_OR_NEWER
+                PlayerSettings.SetGraphicsAPIs(target, graphics);
+                PlayerSettings.SetUseDefaultGraphicsAPIs(target, autoGraphics);
+                PlayerSettings.SetIl2CppCompilerConfiguration(standalone, compiler);
+                PlayerSettings.SetScriptingBackend(standalone, backend);
+#endif
             }
         }
 
