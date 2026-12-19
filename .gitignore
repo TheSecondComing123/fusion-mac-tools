@@ -4,3 +4,4 @@ tests/obj/
 *.dmg
 *.app/
 ClockProbe.*/
+Mac/build/

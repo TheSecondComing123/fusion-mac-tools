@@ -1,8 +1,42 @@
-# Fusion Mac Tools
+# Fusion Mac
 
-An unofficial macOS command-line companion for the English Apple Silicon build of PvZ Fusion. Manage display and input settings, back up progress, and move generated caches aside when troubleshooting.
+An unofficial ARM64 Mac Catalyst host for the English 4.2 game. It starts the installed Unity framework directly, uses Metal, and changes the running game’s clock through the IL2CPP API. The host has no PlayCover or PlayTools runtime dependency. It reuses the existing Catalyst-compatible game framework and data. This repository contains no game assets or Unity player binaries.
 
-## Getting started
+## Build and run
+
+Requires Apple Silicon, Xcode, and a local installation of **PvZ Fusion EN 4.2.0** at `~/Applications/PvZ Fusion EN.app` with a Mac Catalyst Unity framework. Tested with [English revision 2](https://github.com/ArmanNAA/pvzfusionipa/releases/tag/v4.2-en-r2) previously prepared for Catalyst. The raw iOS IPA and Android APK are unsupported. Build only against a trusted installation as its framework runs inside the new process.
+
+```sh
+./Mac/build.zsh "$HOME/Applications/Fusion Mac.app"
+open "$HOME/Applications/Fusion Mac.app"
+```
+
+Launch **Fusion Mac** directly. Keep the original game folder in place. Removing the game in another launcher could remove files this app reads. The local app is ad-hoc signed and the script refuses to overwrite an existing build. The Unity Editor is unnecessary.
+
+| Shortcut | Action |
+| --- | --- |
+| Option + Left | Decrease speed |
+| Option + Right | Increase speed |
+| Option + Down | Restore the starting rate |
+| Option + F | Toggle a 60 FPS cap or the display rate up to 120 FPS |
+| Option + H | Toggle the live Unity frame counter and simulation speed |
+| Option + W | Resize and center the window for a 16:9 game area |
+
+Frame cap and counter preferences persist between launches. The counter samples Unity frames each second, independently of the simulation multiplier. Actual frame rate depends on scene complexity and the display.
+
+### Saves and permissions
+
+Fusion Mac runs in its own Mac app sandbox. The only extra filesystem permission is read-only access to the installed English app folder. Local saves are under `~/Library/Containers/io.github.thesecondcoming123.FusionMac/Data/Documents`. It starts a separate profile. To back up, quit Fusion Mac and archive that entire Documents folder.
+
+### Gameplay
+
+The steps are 0.25×, 0.5×, 1×, 1.5×, 2×, 3× and 4×. A brief overlay shows the requested rate. The in-game menu has its own narrower slider. Changing scenes or using that slider can replace the override. A paused clock stays paused. When focus is lost, the app restores the previous rate if it still owns the change. Audio and unscaled animations can keep their normal speeds.
+
+To measure the in-game clock, launch with `--measure` and capture standard error. Each rate change logs the ratio of elapsed Unity scaled time to unscaled time after one second. Leave each rate in effect for over a second. The separate Unity test scene below exercises the C# reference implementation only.
+
+## Legacy 4.0.5 companion
+
+The following shell commands and backup paths apply only to the older 4.0.5 app. They do not manage Fusion Mac 4.2.
 
 Install [Jakhongir Ganiev’s Mac port](https://github.com/ganiyevuz/PvZ-Fusion-macOS) separately. The upstream app uses an ad-hoc signature and may fail Gatekeeper assessment. This tool does not launch the game or override macOS security checks.
 
@@ -33,9 +67,9 @@ Targets 4.0.5-release-4 and preference domain `dev.kotib.pvzf-macos`. Preference
 
 ## Credits and license
 
-AGPL-3.0-only covers this companion. No game, port binaries, translation or game assets are included. The Fusion team created the game. [Jakhongir Ganiev](https://jakhongir.dev) created the [Mac port](https://github.com/ganiyevuz/PvZ-Fusion-macOS). [silvershadowkat](https://github.com/silvershadowkat/pvzf-android-translation) provided the English translation. See upstream credits for other contributors.
+AGPL-3.0-only covers the original host and tools in this repository. The 4.2 English build is from [ArmanNAA](https://github.com/ArmanNAA/pvzfusionipa), based on [Wuchangchangchang’s iOS project](https://github.com/Wuchangchangchang/PvZRH-4.2-iOS) and [Teyliu’s translation](https://github.com/Teyliu/PVZF-Translation). No game, port binaries, translation or game assets are included. The Fusion team created the game. [Jakhongir Ganiev](https://jakhongir.dev) created the [Mac port](https://github.com/ganiyevuz/PvZ-Fusion-macOS). [silvershadowkat](https://github.com/silvershadowkat/pvzf-android-translation) provided the English translation. See upstream credits for other contributors.
 
-## Experimental Mac player integration
+## Separate Unity source-project integration
 
 Editor and Runtime contain original Unity scripts. They require a Unity source project. They cannot change an installed app or APK. No game project, translation or compiled player is included.
 
