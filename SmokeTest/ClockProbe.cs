@@ -13,7 +13,7 @@ public sealed class ClockProbe : MonoBehaviour
         Debug.Log($"Renderer: {SystemInfo.graphicsDeviceType} / {SystemInfo.graphicsDeviceName}");
         if (controllers.Length != 1 || SystemInfo.graphicsDeviceType != GraphicsDeviceType.Metal)
         {
-            Debug.LogError("Expected Metal and exactly one speed controller.");
+            Debug.LogError("Expected Metal and exactly one speed controller. Count: " + controllers.Length + ".");
             Application.Quit(1);
             yield break;
         }

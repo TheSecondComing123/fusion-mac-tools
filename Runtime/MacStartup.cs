@@ -6,12 +6,13 @@ namespace FusionMac
 {
     static class MacStartup
     {
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Register()
         {
             if (Application.platform != RuntimePlatform.OSXPlayer) return;
             SceneManager.sceneLoaded -= Attach;
             SceneManager.sceneLoaded += Attach;
+            Attach(SceneManager.GetActiveScene(), LoadSceneMode.Single);
         }
 
         static void Attach(Scene scene, LoadSceneMode mode)

@@ -69,7 +69,7 @@ namespace FusionMac
         {
             string executable = Directory.GetFiles(Path.Combine(output, "Contents/MacOS")).Single();
             var args = new System.Diagnostics.ProcessStartInfo("/usr/bin/lipo",
-                "-verify_arch arm64 \"" + executable + "\"") { UseShellExecute = false };
+                "\"" + executable + "\" -verify_arch arm64") { UseShellExecute = false };
             using (var check = System.Diagnostics.Process.Start(args))
             {
                 check.WaitForExit();
