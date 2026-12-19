@@ -34,3 +34,29 @@ Targets 4.0.5-release-4 and preference domain `dev.kotib.pvzf-macos`. Preference
 ## Credits and license
 
 AGPL-3.0-only covers this companion. No game, port binaries, translation or game assets are included. The Fusion team created the game. [Jakhongir Ganiev](https://jakhongir.dev) created the [Mac port](https://github.com/ganiyevuz/PvZ-Fusion-macOS). [silvershadowkat](https://github.com/silvershadowkat/pvzf-android-translation) provided the English translation. See upstream credits for other contributors.
+
+## Experimental Unity gameplay controls
+
+The two C# files in Runtime require a Unity source project. They cannot be dropped into the compiled Mac app or Android APK. Add both files under Assets and attach SpeedControl to one object that is active only during gameplay. Disable it when opening a pause menu or text entry field. The component changes Unity's scaled time. Unscaled timers and audio playback stay independent.
+
+| Key | Action |
+| --- | --- |
+| Option + Left | Step down |
+| Option + Right | Step up |
+| Option + Down | Return to the previous game-controlled rate |
+
+Steps are 0.25×, 0.5×, 1×, 1.5×, 2×, 3× and 4×. A zero time scale stays paused. Disabling the component or losing focus restores the original scale if the current rate still matches the last override. Test gameplay, physics and input conflicts before shipping.
+
+To compile the component and exercise the rate logic, use .NET 10 and set UnityDir to the editor folder containing UnityEngine.CoreModule.dll, UnityEngine.IMGUIModule.dll and UnityEngine.InputLegacyModule.dll.
+
+```sh
+dotnet run --project tests -p:UnityDir="/path/to/Unity.app/Contents/Managed/UnityEngine"
+```
+
+The test build used 2019.4.41f2 editor references. It does not run the Unity player.
+
+## Compare the English APK with the Mac build
+
+Run `python3 compare.py /path/to/game.apk` with [4.2 English Standard prerelease 11](https://github.com/silvershadowkat/pvzf-android-translation/releases/tag/v4.2-release-11). Pass `--app "/Applications/PvZ Fusion.app"` if installed system-wide. The tool verifies the APK checksum and compares ARM64 libraries without extracting or running them. Exit 1 indicates an input error, 2 indicates library differences, and 0 means the compared libraries match. Matching libraries alone cannot establish playability.
+
+Both tested packages report Unity 2022.3.62f1c1. The 4.0.5-release-4 Mac build has different Unity and IL2CPP libraries and lacks the Android translation plugin. No 4.2 Mac executable is included.

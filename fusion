@@ -24,8 +24,9 @@ backup() {
     mkdir -p "$backups"
     dest=$(mktemp -d "$backups/$(date +%Y%m%d-%H%M%S)-XXXXXX")
     [[ -n "$dest" ]] || fail 'Cannot create backup folder.'
-    ditto "$saves" "$dest/saves"
-    diff -qr "$saves" "$dest/saves" || fail 'Backup verification failed.'
+    ditto "$saves" "$dest/incomplete"
+    diff -qr "$saves" "$dest/incomplete" || fail 'Backup verification failed.'
+    mv "$dest/incomplete" "$dest/saves"
     print "Verified backup at $dest/saves"
 }
 
@@ -37,6 +38,7 @@ case ${1:-help} in
         done
         ;;
     set)
+        (( $# == 3 )) || fail "Expected one setting and one value."
         require_closed
         case ${2:-} in
             fps) key=FrameRate ;;

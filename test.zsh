@@ -21,4 +21,12 @@ print cached > "$FUSION_TEST_ROOT/saves/il2cpp/data"
 [[ ! -d "$FUSION_TEST_ROOT/saves/il2cpp" && ! -d "$FUSION_TEST_ROOT/saves/UnityShaderCache" ]]
 cmp "$FUSION_TEST_ROOT/saves/player" "$FUSION_TEST_ROOT"/backups/*/saves/player
 cmp "$FUSION_TEST_ROOT"/backups/*/{il2cpp,saves/il2cpp}/data
+if ./fusion set fps 60 extra 2>/dev/null; then exit 1; fi
+mkdir "$FUSION_TEST_ROOT/mock"
+printf '#!/bin/zsh\nexit 1\n' > "$FUSION_TEST_ROOT/mock/diff"
+chmod +x "$FUSION_TEST_ROOT/mock/diff"
+if PATH="$FUSION_TEST_ROOT/mock:$PATH" ./fusion backup 2>/dev/null; then exit 1; fi
+verified=("$FUSION_TEST_ROOT"/backups/*/saves)
+partial=("$FUSION_TEST_ROOT"/backups/*/incomplete)
+(( ${#verified} == 1 && ${#partial} == 1 ))
 print 'Tests passed'
