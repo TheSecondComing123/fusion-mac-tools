@@ -6,8 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Runtime/*.cs" />
-    <Reference Include="$(UnityDir)/UnityEngine.CoreModule.dll" />
-    <Reference Include="$(UnityDir)/UnityEngine.IMGUIModule.dll" />
-    <Reference Include="$(UnityDir)/UnityEngine.InputLegacyModule.dll" />
+    <Compile Include="../Editor/*.cs" />
+    <Reference Include="$(UnityDir)/../UnityEditor.dll" />
+    <Reference Include="$(UnityDir)/../UnityEngine.dll" />
   </ItemGroup>
 </Project>

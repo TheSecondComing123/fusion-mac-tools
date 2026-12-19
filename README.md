@@ -35,9 +35,13 @@ Targets 4.0.5-release-4 and preference domain `dev.kotib.pvzf-macos`. Preference
 
 AGPL-3.0-only covers this companion. No game, port binaries, translation or game assets are included. The Fusion team created the game. [Jakhongir Ganiev](https://jakhongir.dev) created the [Mac port](https://github.com/ganiyevuz/PvZ-Fusion-macOS). [silvershadowkat](https://github.com/silvershadowkat/pvzf-android-translation) provided the English translation. See upstream credits for other contributors.
 
-## Experimental Unity gameplay controls
+## Experimental Mac player integration
 
-The two C# files in Runtime require a Unity source project. They cannot be dropped into the compiled Mac app or Android APK. Add both files under Assets and attach SpeedControl to one object that is active only during gameplay. Disable it when opening a pause menu or text entry field. The component changes Unity's scaled time. Unscaled timers and audio playback stay independent.
+Editor and Runtime contain original Unity scripts. They require a Unity source project. They cannot change an installed app or APK. No game project, translation or compiled player is included.
+
+For a project with both folders under Assets, select macOS as the active platform and use **Build → Apple Silicon Player**. The editor script builds enabled scenes into a fresh Builds subdirectory, checks the player executable with lipo and restores the previous architecture setting. The architecture key follows [this Unity editor example](https://dev.to/clpsplug/how-to-force-unity-to-target-x64-or-arm64-for-macos-builds-2e5a). Plugins and in-game behavior need separate testing.
+
+MacStartup registers on Mac player launch and attaches SpeedControl on each single-scene load, including menus. Additive loads do not create another controller. The component changes Unity's scaled time. Unscaled timers and audio playback stay independent.
 
 | Key | Action |
 | --- | --- |
@@ -47,7 +51,7 @@ The two C# files in Runtime require a Unity source project. They cannot be dropp
 
 Steps are 0.25×, 0.5×, 1×, 1.5×, 2×, 3× and 4×. A zero time scale stays paused. Disabling the component or losing focus restores the original scale if the current rate still matches the last override. Test gameplay, physics and input conflicts before shipping.
 
-To compile the component and exercise the rate logic, use .NET 10 and set UnityDir to the editor folder containing UnityEngine.CoreModule.dll, UnityEngine.IMGUIModule.dll and UnityEngine.InputLegacyModule.dll.
+To compile the component and exercise the rate logic, use .NET 10 and set UnityDir to the UnityEngine folder under Managed, with UnityEditor.dll and UnityEngine.dll in its parent.
 
 ```sh
 dotnet run --project tests -p:UnityDir="/path/to/Unity.app/Contents/Managed/UnityEngine"
