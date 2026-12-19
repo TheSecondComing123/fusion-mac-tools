@@ -1,0 +1,79 @@
+#!/bin/zsh
+# SPDX-License-Identifier: AGPL-3.0-only
+set -eu
+domain=dev.kotib.pvzf-macos
+saves="$HOME/Library/Application Support/pvzf/pvzf-macos"
+backups="$HOME/PvZ Fusion Backups"
+if [[ -n ${FUSION_TEST_ROOT:-} ]]; then
+    domain="$FUSION_TEST_ROOT/preferences"
+    saves="$FUSION_TEST_ROOT/saves"
+    backups="$FUSION_TEST_ROOT/backups"
+fi
+
+fail() { print -u2 -- "$1"; exit 1; }
+require_closed() {
+    if pgrep -x pvzf-macos >/dev/null; then
+        fail 'Quit PvZ Fusion first.'
+    elif (( $? != 1 )); then
+        fail "Cannot check whether Fusion is running."
+    fi
+}
+
+backup() {
+    [[ -d "$saves" && ! -L "$saves" ]] || fail 'No local save folder found.'
+    mkdir -p "$backups"
+    dest=$(mktemp -d "$backups/$(date +%Y%m%d-%H%M%S)-XXXXXX")
+    [[ -n "$dest" ]] || fail 'Cannot create backup folder.'
+    ditto "$saves" "$dest/saves"
+    diff -qr "$saves" "$dest/saves" || fail 'Backup verification failed.'
+    print "Verified backup at $dest/saves"
+}
+
+case ${1:-help} in
+    status)
+        for key in FrameRate Sharpen FanMusic HideMetalObjects FusionShortcuts CheckForUpdates; do
+            value=$(defaults read "$domain" "$key" 2>/dev/null) || value='app default'
+            print "$key = $value"
+        done
+        ;;
+    set)
+        require_closed
+        case ${2:-} in
+            fps) key=FrameRate ;;
+            sharpen) key=Sharpen ;;
+            music) key=FanMusic ;;
+            hide-metal) key=HideMetalObjects ;;
+            shortcuts) key=FusionShortcuts ;;
+            updates) key=CheckForUpdates ;;
+            *) fail 'Unknown setting. Run ./fusion help.' ;;
+        esac
+        case "$key:${3:-}" in
+            *:default)
+                if defaults read "$domain" "$key" >/dev/null 2>&1; then
+                    defaults delete "$domain" "$key"
+                fi
+                ;;
+            FrameRate:60|FrameRate:120) defaults write "$domain" "$key" -int "$3" ;;
+            FrameRate:*) fail 'Choose 60, 120 or default.' ;;
+            *:on) defaults write "$domain" "$key" -bool true ;;
+            *:off) defaults write "$domain" "$key" -bool false ;;
+            *) fail 'Choose on, off or default.' ;;
+        esac
+        ;;
+    backup) require_closed; backup ;;
+    reset-cache)
+        require_closed
+        backup
+        for name in il2cpp UnityShaderCache; do
+            if [[ -d "$saves/$name" && ! -L "$saves/$name" ]]; then
+                mv "$saves/$name" "$dest/$name"
+            fi
+        done
+        ;;
+    help|-h|--help)
+        print 'Usage: ./fusion status | backup | reset-cache
+       ./fusion set fps 60|120|default
+       ./fusion set sharpen|music|hide-metal|shortcuts|updates on|off|default'
+        ;;
+    *) fail 'Unknown command. Run ./fusion help.' ;;
+esac
